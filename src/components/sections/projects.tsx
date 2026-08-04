@@ -66,7 +66,7 @@ export function Projects() {
                     </Link>
                   )}
                   <a
-                    href={process.env.NEXT_PUBLIC_GITHUB_URL ?? 'https://github.com'}
+                    href={process.env.NEXT_PUBLIC_GITHUB_URL ?? 'https://github.com/AnthonyBiffi'}
                     target="_blank"
                     rel="noreferrer"
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-400 hover:text-white"
