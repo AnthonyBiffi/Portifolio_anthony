@@ -48,7 +48,7 @@ export function Projects() {
                   ))}
                 </ul>
                 <div className="mt-6 flex gap-4">
-                  {project.demoUrl ? (
+                  {project.demoUrl && (
                     <a
                       href={project.demoUrl}
                       target="_blank"
@@ -57,22 +57,17 @@ export function Projects() {
                     >
                       Abrir demo <ArrowUpRight size={15} />
                     </a>
-                  ) : (
-                    <Link
-                      href={`/projetos/${project.slug}`}
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-200 hover:text-blue-400"
-                    >
-                      Demo <ArrowUpRight size={15} />
-                    </Link>
                   )}
-                  <a
-                    href={process.env.NEXT_PUBLIC_GITHUB_URL ?? 'https://github.com/AnthonyBiffi'}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-400 hover:text-white"
-                  >
-                    <Github size={15} /> GitHub
-                  </a>
+                  {project.githubUrl && (
+                    <a
+                      href={project.githubUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-400 hover:text-white"
+                    >
+                      <Github size={15} /> GitHub
+                    </a>
+                  )}
                 </div>
               </div>
             </motion.article>
