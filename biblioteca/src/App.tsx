@@ -27,6 +27,12 @@ export default function App() {
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null)
   const [sheetFolder, setSheetFolder] = useState<Folder | null>(null)
   const [sheetItem, setSheetItem] = useState<Item | null>(null)
+  const [appLock, setAppLock] = useState<{ hash: string; salt: string } | null>(() => {
+    try { return JSON.parse(localStorage.getItem('biblioteca:app-lock') ?? 'null') } catch { return null }
+  })
+  const [appUnlocked, setAppUnlocked] = useState(() => sessionStorage.getItem('biblioteca:unlocked') === '1')
+  const [lockInput, setLockInput] = useState('')
+  const [lockError, setLockError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const photoRef = useRef<HTMLInputElement>(null)
   const [noteId, setNoteId] = useState<string | null>(null)
@@ -179,6 +185,38 @@ export default function App() {
 
   const previewIndex = visibleItems.findIndex((i) => i.id === previewId)
   const preview = previewIndex >= 0 ? visibleItems[previewIndex] : null
+
+  if (!appUnlocked) {
+    const submit = async () => {
+      if (lockInput.length < 4) { setLockError('Use pelo menos 4 caracteres.'); return }
+      if (!appLock) {
+        const salt = randomSalt()
+        const lock = { hash: await hashPin(lockInput, salt), salt }
+        localStorage.setItem('biblioteca:app-lock', JSON.stringify(lock))
+        setAppLock(lock)
+      } else if (await hashPin(lockInput, appLock.salt) !== appLock.hash) {
+        setLockError('Senha incorreta.'); setLockInput(''); return
+      }
+      sessionStorage.setItem('biblioteca:unlocked', '1')
+      setAppUnlocked(true); setLockInput(''); setLockError('')
+    }
+    return (
+      <div className="grid min-h-screen place-items-center bg-stone-100 p-4 text-stone-900 dark:bg-zinc-950 dark:text-zinc-50">
+        <div className="anim-pop w-full max-w-sm rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="text-5xl">📚</div>
+          <h1 className="mt-3 text-2xl font-bold">Biblioteca</h1>
+          <p className="mt-1 text-sm text-stone-500">{appLock ? 'Digite sua senha para entrar.' : 'Crie uma senha para proteger sua biblioteca neste aparelho.'}</p>
+          <input type="password" autoFocus value={lockInput} onChange={(e) => setLockInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder={appLock ? 'Senha' : 'Nova senha'}
+            className="mt-5 w-full rounded-xl border border-stone-200 bg-transparent px-4 py-3 text-center text-lg outline-none focus:border-blue-500 dark:border-zinc-800" />
+          {lockError && <p className="mt-2 text-sm text-red-500">{lockError}</p>}
+          <button className="btn-primary mt-4 w-full py-3" onClick={submit}>{appLock ? 'Entrar' : 'Criar senha e entrar'}</button>
+          {!appLock && <p className="mt-3 text-xs text-stone-400">Guarde essa senha: sem ela, não dá para abrir a biblioteca neste aparelho.</p>}
+        </div>
+      </div>
+    )
+  }
+
 
   return (
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
