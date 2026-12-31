@@ -28,6 +28,8 @@ export default function App() {
   const [sheetFolder, setSheetFolder] = useState<Folder | null>(null)
   const [sheetItem, setSheetItem] = useState<Item | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const photoRef = useRef<HTMLInputElement>(null)
+  const [noteId, setNoteId] = useState<string | null>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
   useEffect(() => { saveState(state) }, [state])
@@ -169,10 +171,9 @@ export default function App() {
       const title = prompt('Título:', url) ?? url
       addItems([{ id: uid(), folderId: currentFolderId, kind, title, description: '', url: url.trim(), tags: [], position: Date.now(), createdAt: Date.now() }])
     } else {
-      const title = prompt('Título da nota:')
-      if (!title?.trim()) return
-      const body = prompt('Texto da nota:') ?? ''
-      addItems([{ id: uid(), folderId: currentFolderId, kind, title: title.trim(), description: '', body, tags: [], position: Date.now(), createdAt: Date.now() }])
+      const item: Item = { id: uid(), folderId: currentFolderId, kind, title: '', description: '', body: '', tags: [], position: Date.now(), createdAt: Date.now() }
+      addItems([item])
+      setNoteId(item.id)
     }
   }
 
@@ -224,12 +225,14 @@ export default function App() {
             </h2>
             <span className="text-sm text-stone-500">{visibleItems.length} itens</span>
             <div className="ml-auto flex flex-wrap gap-2">
-              <button className="btn" onClick={() => setSearchOpen(true)}>Buscar <kbd className="opacity-60">Ctrl+K</kbd></button>
+              <button className="btn" onClick={() => setSearchOpen(true)}>Buscar <kbd className="hidden opacity-60 md:inline">Ctrl+K</kbd></button>
               <button className="btn" onClick={() => setLayout(layout === 'grid' ? 'list' : 'grid')}>{layout === 'grid' ? '☰ Lista' : '▦ Grade'}</button>
+              <button className="btn" onClick={() => photoRef.current?.click()}>📷 Foto</button>
               <button className="btn" onClick={() => addLinkOrNote('link')}>+ Link</button>
               <button className="btn" onClick={() => addLinkOrNote('note')}>+ Nota</button>
               <button className="btn-primary" onClick={() => fileRef.current?.click()}>+ Upload</button>
               <input ref={fileRef} type="file" multiple hidden onChange={(e) => e.target.files && handleFiles(e.target.files)} />
+              <input ref={photoRef} type="file" accept="image/*" multiple hidden onChange={(e) => e.target.files && handleFiles(e.target.files)} />
             </div>
           </header>
 
@@ -253,12 +256,12 @@ export default function App() {
             <div className="grid place-items-center rounded-3xl border border-dashed border-stone-300 py-24 text-center dark:border-zinc-800">
               <div className="text-5xl">✦</div>
               <p className="mt-4 font-semibold">Nada por aqui ainda</p>
-              <p className="mt-1 max-w-sm text-sm text-stone-500">Arraste imagens e arquivos para esta tela, cole com Ctrl+V ou use os botões de Link, Nota e Upload.</p>
+              <p className="mt-1 max-w-sm text-sm text-stone-500">Arraste imagens e arquivos para esta tela<span className="hidden md:inline">, cole com Ctrl+V</span> ou use os botões de Foto, Link, Nota e Upload.</p>
             </div>
           ) : layout === 'grid' ? (
             <SortableContext items={visibleItems.map((i) => i.id)} strategy={rectSortingStrategy}>
               <div className="masonry">
-                {visibleItems.map((item) => <ItemCard key={item.id} item={item} onOpen={() => setPreviewId(item.id)} onLongPress={() => setSheetItem(item)} />)}
+                {visibleItems.map((item) => <ItemCard key={item.id} item={item} onOpen={() => item.kind === 'note' ? setNoteId(item.id) : setPreviewId(item.id)} onLongPress={() => setSheetItem(item)} />)}
               </div>
             </SortableContext>
           ) : (
@@ -285,8 +288,8 @@ export default function App() {
         <div className="h-20 md:hidden" />
 
         {editingFolder && (
-          <div className="fixed inset-0 z-40 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={() => setEditingFolder(null)}>
-            <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-zinc-900 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+          <div className="anim-fade fixed inset-0 z-40 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={() => setEditingFolder(null)}>
+            <div className="anim-sheet w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-zinc-900 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
               <h3 className="text-lg font-bold">Editar pasta</h3>
               <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-stone-500">Nome</label>
               <input value={editingFolder.name} onChange={(e) => setEditingFolder({ ...editingFolder, name: e.target.value })}
@@ -320,7 +323,7 @@ export default function App() {
 
         {sheetFolder && (
           <div className="fixed inset-0 z-50 bg-black/50" onClick={() => setSheetFolder(null)}>
-            <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-8 shadow-2xl dark:bg-zinc-900 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:bottom-6"
+            <div className="anim-sheet absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-8 shadow-2xl dark:bg-zinc-900 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:bottom-6"
               onClick={(e) => e.stopPropagation()}>
               <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300 dark:bg-zinc-700" />
               <h3 className="flex items-center gap-2 px-2 text-lg font-bold"><span style={{ color: sheetFolder.color }}>{sheetFolder.icon}</span>{sheetFolder.name}</h3>
@@ -342,12 +345,12 @@ export default function App() {
 
         {sheetItem && (
           <div className="fixed inset-0 z-50 bg-black/50" onClick={() => setSheetItem(null)}>
-            <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-8 shadow-2xl dark:bg-zinc-900 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:bottom-6"
+            <div className="anim-sheet absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-8 shadow-2xl dark:bg-zinc-900 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:bottom-6"
               onClick={(e) => e.stopPropagation()}>
               <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300 dark:bg-zinc-700" />
               <h3 className="truncate px-2 text-lg font-bold">{sheetItem.title}</h3>
               <div className="mt-3 divide-y divide-stone-100 dark:divide-zinc-800">
-                <SheetButton onClick={() => { setPreviewId(sheetItem.id); setSheetItem(null) }}>⤢ Abrir / editar</SheetButton>
+                <SheetButton onClick={() => { sheetItem.kind === 'note' ? setNoteId(sheetItem.id) : setPreviewId(sheetItem.id); setSheetItem(null) }}>⤢ Abrir / editar</SheetButton>
                 {sheetItem.url && <SheetButton onClick={() => { window.open(sheetItem.url, '_blank'); setSheetItem(null) }}>{sheetItem.kind === 'link' ? '↗ Abrir link' : '⬇ Baixar arquivo'}</SheetButton>}
                 <SheetButton danger onClick={() => {
                   const item = sheetItem; setSheetItem(null)
@@ -359,19 +362,43 @@ export default function App() {
           </div>
         )}
 
+        {noteId && (() => {
+          const note = state.items.find((i) => i.id === noteId)
+          if (!note) return null
+          const update = (patch: Partial<Item>) => setState((st) => ({ ...st, items: st.items.map((i) => i.id === note.id ? { ...i, ...patch } : i) }))
+          const words = note.body?.trim() ? note.body.trim().split(/\s+/).length : 0
+          return (
+            <div className="anim-fade fixed inset-0 z-50 flex flex-col bg-[#fffdf5] text-stone-900 dark:bg-zinc-950 dark:text-zinc-50">
+              <header className="flex items-center gap-3 border-b border-stone-200/70 px-4 py-3 dark:border-zinc-800 md:px-8">
+                <button className="btn" onClick={() => { if (!note.title.trim() && !note.body?.trim()) setState((st) => ({ ...st, items: st.items.filter((i) => i.id !== note.id) })); setNoteId(null) }}>← Voltar</button>
+                <span className="text-sm text-stone-500">{words} palavras · salvo automaticamente</span>
+                <button className="btn ml-auto" onClick={() => { if (confirm('Excluir esta nota?')) { setState((st) => ({ ...st, items: st.items.filter((i) => i.id !== note.id) })); setNoteId(null) } }}>🗑</button>
+              </header>
+              <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 py-6 md:px-8">
+                <input autoFocus={!note.title} value={note.title} onChange={(e) => update({ title: e.target.value })}
+                  placeholder="Título da nota" className="w-full bg-transparent text-3xl font-bold outline-none placeholder:text-stone-300 dark:placeholder:text-zinc-700" />
+                <input value={note.tags.join(', ')} onChange={(e) => update({ tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) })}
+                  placeholder="tags, separadas, por vírgula" className="mt-3 w-full bg-transparent text-sm text-stone-500 outline-none placeholder:text-stone-300 dark:placeholder:text-zinc-700" />
+                <textarea autoFocus={!!note.title} value={note.body ?? ''} onChange={(e) => update({ body: e.target.value })}
+                  placeholder="Escreva aqui…" className="mt-5 w-full flex-1 resize-none bg-transparent text-[17px] leading-8 outline-none placeholder:text-stone-300 dark:placeholder:text-zinc-700" />
+              </div>
+            </div>
+          )
+        })()}
+
         {searchOpen && (
-          <div className="fixed inset-0 z-40 bg-black/50 p-4" onClick={() => setSearchOpen(false)}>
-            <div className="mx-auto mt-24 w-full max-w-xl rounded-2xl bg-white p-3 shadow-2xl dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
+          <div className="anim-fade fixed inset-0 z-40 bg-black/50 p-4" onClick={() => setSearchOpen(false)}>
+            <div className="anim-pop mx-auto mt-24 w-full max-w-xl rounded-2xl bg-white p-3 shadow-2xl dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
               <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome, tag ou tipo…"
                 className="w-full rounded-xl border border-stone-200 bg-transparent px-4 py-3 outline-none dark:border-zinc-800" />
-              <p className="px-2 pt-2 text-xs text-stone-500">{visibleItems.length} resultado(s) — pastas trancadas não aparecem aqui. Esc fecha.</p>
+              <p className="px-2 pt-2 text-xs text-stone-500">{visibleItems.length} resultado(s) — pastas trancadas não aparecem aqui. <span className="hidden md:inline">Esc fecha.</span></p>
             </div>
           </div>
         )}
 
         {preview && (
-          <div className="fixed inset-0 z-40 grid place-items-center bg-black/70 p-4" onClick={() => setPreviewId(null)}>
-            <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-5 dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
+          <div className="anim-fade fixed inset-0 z-40 grid place-items-center bg-black/70 p-4" onClick={() => setPreviewId(null)}>
+            <div className="anim-pop max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-5 dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
               {preview.kind === 'image' && preview.url && <img src={preview.url} alt={preview.title} className="mx-auto max-h-[60vh] rounded-2xl object-contain" />}
               {preview.kind === 'note' && <p className="whitespace-pre-wrap rounded-2xl bg-stone-100 p-5 dark:bg-zinc-800">{preview.body}</p>}
               {preview.kind === 'link' && preview.url && <a className="block break-all rounded-2xl bg-stone-100 p-5 text-blue-600 dark:bg-zinc-800" href={preview.url} target="_blank" rel="noreferrer">{preview.url}</a>}
@@ -479,7 +506,7 @@ function ItemCard({ item, onOpen, onLongPress }: { item: Item; onOpen: () => voi
   const style = { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition, opacity: sortable.isDragging ? 0.5 : 1 }
   return (
     <article ref={ref} style={style} {...sortable.attributes} {...sortable.listeners} {...longPress}
-      className="group cursor-grab overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
+      className="anim-card group cursor-grab overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
       onDoubleClick={onOpen}>
       {item.kind === 'image' && item.url
         ? <img src={item.url} alt={item.title} className="w-full object-cover transition duration-500 group-hover:scale-[1.03]" draggable={false} />
