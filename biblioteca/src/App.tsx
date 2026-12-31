@@ -25,6 +25,8 @@ export default function App() {
   const [dragOver, setDragOver] = useState(false)
   const [drawer, setDrawer] = useState(false)
   const [editingFolder, setEditingFolder] = useState<Folder | null>(null)
+  const [sheetFolder, setSheetFolder] = useState<Folder | null>(null)
+  const [sheetItem, setSheetItem] = useState<Item | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
@@ -205,6 +207,7 @@ export default function App() {
                 onRename={(folder) => setEditingFolder(folder)}
                 onDelete={(folder) => { if (confirm(`Excluir a pasta “${folder.name}”? Os itens voltam para “Tudo”.`)) setState((s) => ({ folders: s.folders.filter((x) => x.id !== folder.id && x.parentId !== folder.id), locks: s.locks.filter((l) => l.folderId !== folder.id), items: s.items.map((i) => i.folderId === folder.id ? { ...i, folderId: null } : i) })) }}
                 onStyle={(folder) => setEditingFolder(folder)}
+                onLongPress={(folder) => setSheetFolder(folder)}
               />
             ))}
           </nav>
@@ -255,7 +258,7 @@ export default function App() {
           ) : layout === 'grid' ? (
             <SortableContext items={visibleItems.map((i) => i.id)} strategy={rectSortingStrategy}>
               <div className="masonry">
-                {visibleItems.map((item) => <ItemCard key={item.id} item={item} onOpen={() => setPreviewId(item.id)} />)}
+                {visibleItems.map((item) => <ItemCard key={item.id} item={item} onOpen={() => setPreviewId(item.id)} onLongPress={() => setSheetItem(item)} />)}
               </div>
             </SortableContext>
           ) : (
@@ -315,6 +318,47 @@ export default function App() {
           </div>
         )}
 
+        {sheetFolder && (
+          <div className="fixed inset-0 z-50 bg-black/50" onClick={() => setSheetFolder(null)}>
+            <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-8 shadow-2xl dark:bg-zinc-900 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:bottom-6"
+              onClick={(e) => e.stopPropagation()}>
+              <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300 dark:bg-zinc-700" />
+              <h3 className="flex items-center gap-2 px-2 text-lg font-bold"><span style={{ color: sheetFolder.color }}>{sheetFolder.icon}</span>{sheetFolder.name}</h3>
+              <div className="mt-3 divide-y divide-stone-100 dark:divide-zinc-800">
+                <SheetButton onClick={() => { setSheetFolder(null); setDrawer(false); lockedIds.has(sheetFolder.id) && !isUnlocked(sheetFolder.id) ? unlockFolder(sheetFolder) : setView({ type: 'folder', id: sheetFolder.id }) }}>📂 Abrir pasta</SheetButton>
+                <SheetButton onClick={() => { setEditingFolder(sheetFolder); setSheetFolder(null) }}>✎ Editar nome, cor e ícone</SheetButton>
+                <SheetButton onClick={() => { const id = sheetFolder.id; setSheetFolder(null); createFolder(id) }}>+ Nova subpasta</SheetButton>
+                <SheetButton onClick={() => { toggleLock(sheetFolder); setSheetFolder(null) }}>{lockedIds.has(sheetFolder.id) ? '🔓 Remover PIN' : '🔒 Proteger com PIN'}</SheetButton>
+                <SheetButton danger onClick={() => {
+                  const folder = sheetFolder; setSheetFolder(null)
+                  if (confirm(`Excluir a pasta “${folder.name}”? Os itens voltam para “Tudo”.`))
+                    setState((st) => ({ folders: st.folders.filter((x) => x.id !== folder.id && x.parentId !== folder.id), locks: st.locks.filter((l) => l.folderId !== folder.id), items: st.items.map((i) => i.folderId === folder.id ? { ...i, folderId: null } : i) }))
+                }}>🗑 Excluir pasta</SheetButton>
+              </div>
+              <button className="btn mt-3 w-full" onClick={() => setSheetFolder(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+
+        {sheetItem && (
+          <div className="fixed inset-0 z-50 bg-black/50" onClick={() => setSheetItem(null)}>
+            <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-white p-4 pb-8 shadow-2xl dark:bg-zinc-900 sm:inset-x-auto sm:left-1/2 sm:w-full sm:max-w-md sm:-translate-x-1/2 sm:rounded-3xl sm:bottom-6"
+              onClick={(e) => e.stopPropagation()}>
+              <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-stone-300 dark:bg-zinc-700" />
+              <h3 className="truncate px-2 text-lg font-bold">{sheetItem.title}</h3>
+              <div className="mt-3 divide-y divide-stone-100 dark:divide-zinc-800">
+                <SheetButton onClick={() => { setPreviewId(sheetItem.id); setSheetItem(null) }}>⤢ Abrir / editar</SheetButton>
+                {sheetItem.url && <SheetButton onClick={() => { window.open(sheetItem.url, '_blank'); setSheetItem(null) }}>{sheetItem.kind === 'link' ? '↗ Abrir link' : '⬇ Baixar arquivo'}</SheetButton>}
+                <SheetButton danger onClick={() => {
+                  const item = sheetItem; setSheetItem(null)
+                  if (confirm('Excluir este item?')) setState((st) => ({ ...st, items: st.items.filter((i) => i.id !== item.id) }))
+                }}>🗑 Excluir item</SheetButton>
+              </div>
+              <button className="btn mt-3 w-full" onClick={() => setSheetItem(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+
         {searchOpen && (
           <div className="fixed inset-0 z-40 bg-black/50 p-4" onClick={() => setSearchOpen(false)}>
             <div className="mx-auto mt-24 w-full max-w-xl rounded-2xl bg-white p-3 shadow-2xl dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
@@ -362,6 +406,26 @@ export default function App() {
   )
 }
 
+function SheetButton({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
+  return <button onClick={onClick} className={`block w-full rounded-xl px-3 py-3.5 text-left text-[15px] active:bg-stone-100 dark:active:bg-zinc-800 ${danger ? 'text-red-500' : ''}`}>{children}</button>
+}
+
+function useLongPress(onLongPress: () => void) {
+  const timer = useRef<number | null>(null)
+  const fired = useRef(false)
+  return {
+    onPointerDown: () => {
+      fired.current = false
+      timer.current = window.setTimeout(() => { fired.current = true; navigator.vibrate?.(30); onLongPress() }, 500)
+    },
+    onPointerUp: () => { if (timer.current) clearTimeout(timer.current) },
+    onPointerLeave: () => { if (timer.current) clearTimeout(timer.current) },
+    onPointerMove: () => { if (timer.current) clearTimeout(timer.current) },
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); onLongPress() },
+    onClickCapture: (e: React.MouseEvent) => { if (fired.current) { e.preventDefault(); e.stopPropagation(); fired.current = false } },
+  }
+}
+
 function SideButton({ children, active, onClick }: { children: React.ReactNode; active: boolean; onClick: () => void }) {
   return <button onClick={onClick} className={`block w-full rounded-xl px-3 py-2 text-left ${active ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-900' : 'hover:bg-stone-200/70 dark:hover:bg-zinc-800'}`}>{children}</button>
 }
@@ -371,7 +435,7 @@ function FolderTree(props: {
   isUnlocked: (id: string | null) => boolean
   onOpen: (f: Folder) => void; onCreateSub: (parentId: string) => void
   onToggleLock: (f: Folder) => void; onRename: (f: Folder) => void
-  onDelete: (f: Folder) => void; onStyle: (f: Folder) => void
+  onDelete: (f: Folder) => void; onStyle: (f: Folder) => void; onLongPress: (f: Folder) => void
 }) {
   const { folder, state } = props
   const { setNodeRef, isOver } = useDroppable({ id: `folder:${folder.id}` })
@@ -379,14 +443,17 @@ function FolderTree(props: {
   const active = props.view.type === 'folder' && props.view.id === folder.id
   const children = state.folders.filter((f) => f.parentId === folder.id).sort((a, b) => a.position - b.position)
   const count = state.items.filter((i) => i.folderId === folder.id).length
+  const longPress = useLongPress(() => props.onLongPress(folder))
   return (
     <div>
-      <div ref={setNodeRef} className={`group flex items-center gap-1 rounded-xl px-2 py-1.5 ${isOver ? 'bg-blue-500/20 outline outline-1 outline-blue-500' : ''} ${active ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-900' : 'hover:bg-stone-200/70 dark:hover:bg-zinc-800'}`}>
+      <div ref={setNodeRef} {...longPress} className={`group flex select-none items-center gap-1 rounded-xl px-2 py-2.5 md:py-1.5 ${isOver ? 'bg-blue-500/20 outline outline-1 outline-blue-500' : ''} ${active ? 'bg-stone-900 text-white dark:bg-white dark:text-zinc-900' : 'hover:bg-stone-200/70 dark:hover:bg-zinc-800'}`}>
         <button className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => props.onOpen(folder)}>
           <span style={{ color: folder.color }}>{locked ? '🔒' : folder.icon}</span>
           <span className="truncate">{folder.name}</span>
           <span className="ml-auto text-xs opacity-50">{locked ? '' : count}</span>
         </button>
+        <button className="shrink-0 rounded-lg px-2 py-1 text-lg leading-none opacity-70 hover:bg-stone-200 dark:hover:bg-zinc-800 md:hidden"
+          aria-label="Opções da pasta" onClick={(e) => { e.stopPropagation(); props.onLongPress(folder) }}>⋯</button>
         <span className="hidden shrink-0 gap-0.5 group-hover:flex">
           <button title="Nova subpasta" onClick={() => props.onCreateSub(folder.id)}>+</button>
           <button title="Cor/ícone" onClick={() => props.onStyle(folder)}>◐</button>
@@ -404,13 +471,14 @@ function FolderTree(props: {
   )
 }
 
-function ItemCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
+function ItemCard({ item, onOpen, onLongPress }: { item: Item; onOpen: () => void; onLongPress: () => void }) {
+  const longPress = useLongPress(onLongPress)
   const sortable = useSortable({ id: item.id })
   const draggable = useDraggable({ id: item.id })
   const ref = (node: HTMLElement | null) => { sortable.setNodeRef(node); draggable.setNodeRef(node) }
   const style = { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition, opacity: sortable.isDragging ? 0.5 : 1 }
   return (
-    <article ref={ref} style={style} {...sortable.attributes} {...sortable.listeners}
+    <article ref={ref} style={style} {...sortable.attributes} {...sortable.listeners} {...longPress}
       className="group cursor-grab overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
       onDoubleClick={onOpen}>
       {item.kind === 'image' && item.url
