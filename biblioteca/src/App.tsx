@@ -23,6 +23,8 @@ export default function App() {
   const [unlocked, setUnlocked] = useState<Record<string, number>>({})
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const [editingFolder, setEditingFolder] = useState<Folder | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
@@ -183,12 +185,13 @@ export default function App() {
         onDrop={(e) => { e.preventDefault(); setDragOver(false); if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files) }}>
         {dragOver && <div className="pointer-events-none fixed inset-4 z-50 grid place-items-center rounded-3xl border-2 border-dashed border-blue-500 bg-blue-500/10 text-lg font-semibold">Solte para adicionar à biblioteca</div>}
 
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-stone-200 bg-white/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/60 md:flex">
+        {drawer && <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setDrawer(false)} />}
+        <aside className={`fixed inset-y-0 left-0 z-40 flex h-full w-72 shrink-0 flex-col border-r border-stone-200 bg-white p-4 shadow-2xl transition-transform dark:border-zinc-800 dark:bg-zinc-900 md:sticky md:top-0 md:h-screen md:w-64 md:translate-x-0 md:bg-white/60 md:shadow-none md:dark:bg-zinc-900/60 ${drawer ? 'translate-x-0' : '-translate-x-full'}`}>
           <h1 className="px-2 text-xl font-bold">Biblioteca<span className="text-blue-500">.</span></h1>
           <p className="px-2 pb-4 text-xs text-stone-500 dark:text-zinc-500">seu acervo pessoal</p>
           <nav className="space-y-1 text-sm">
-            <SideButton active={view.type === 'all'} onClick={() => setView({ type: 'all' })}>▦ Tudo</SideButton>
-            <SideButton active={view.type === 'recent'} onClick={() => setView({ type: 'recent' })}>◷ Recentes</SideButton>
+            <SideButton active={view.type === 'all'} onClick={() => { setView({ type: 'all' }); setDrawer(false) }}>▦ Tudo</SideButton>
+            <SideButton active={view.type === 'recent'} onClick={() => { setView({ type: 'recent' }); setDrawer(false) }}>◷ Recentes</SideButton>
           </nav>
           <div className="mt-6 flex items-center justify-between px-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">Pastas</span>
@@ -197,11 +200,11 @@ export default function App() {
           <nav className="mt-2 flex-1 space-y-1 overflow-y-auto text-sm">
             {state.folders.filter((f) => !f.parentId).sort((a, b) => a.position - b.position).map((f) => (
               <FolderTree key={f.id} folder={f} state={state} view={view} lockedIds={lockedIds} isUnlocked={isUnlocked}
-                onOpen={(folder) => lockedIds.has(folder.id) && !isUnlocked(folder.id) ? unlockFolder(folder) : setView({ type: 'folder', id: folder.id })}
+                onOpen={(folder) => { setDrawer(false); lockedIds.has(folder.id) && !isUnlocked(folder.id) ? unlockFolder(folder) : setView({ type: 'folder', id: folder.id }) }}
                 onCreateSub={createFolder} onToggleLock={toggleLock}
-                onRename={(folder) => { const name = prompt('Novo nome:', folder.name); if (name?.trim()) setState((s) => ({ ...s, folders: s.folders.map((x) => x.id === folder.id ? { ...x, name: name.trim() } : x) })) }}
+                onRename={(folder) => setEditingFolder(folder)}
                 onDelete={(folder) => { if (confirm(`Excluir a pasta “${folder.name}”? Os itens voltam para “Tudo”.`)) setState((s) => ({ folders: s.folders.filter((x) => x.id !== folder.id && x.parentId !== folder.id), locks: s.locks.filter((l) => l.folderId !== folder.id), items: s.items.map((i) => i.folderId === folder.id ? { ...i, folderId: null } : i) })) }}
-                onStyle={(folder) => setState((s) => ({ ...s, folders: s.folders.map((x) => x.id === folder.id ? { ...x, color: COLORS[(COLORS.indexOf(x.color) + 1) % COLORS.length], icon: ICONS[(ICONS.indexOf(x.icon) + 1) % ICONS.length] } : x) }))}
+                onStyle={(folder) => setEditingFolder(folder)}
               />
             ))}
           </nav>
@@ -211,8 +214,9 @@ export default function App() {
         </aside>
 
         <main className="min-w-0 flex-1 p-4 md:p-8">
-          <header className="mb-6 flex flex-wrap items-center gap-3">
-            <h2 className="text-2xl font-bold">
+          <header className="sticky top-0 z-20 -mx-4 mb-6 flex flex-wrap items-center gap-2 bg-stone-100/85 px-4 py-3 backdrop-blur dark:bg-zinc-950/85 md:-mx-8 md:px-8">
+            <button className="btn md:hidden" onClick={() => setDrawer(true)} aria-label="Abrir pastas">☰</button>
+            <h2 className="max-w-[45vw] truncate text-xl font-bold md:max-w-none md:text-2xl">
               {view.type === 'all' ? 'Tudo' : view.type === 'recent' ? 'Recentes' : state.folders.find((f) => f.id === view.id)?.name ?? 'Pasta'}
             </h2>
             <span className="text-sm text-stone-500">{visibleItems.length} itens</span>
@@ -268,6 +272,49 @@ export default function App() {
           )}
         </main>
 
+        <nav className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-around rounded-2xl border border-stone-200 bg-white/90 py-2 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/90 md:hidden">
+          <button className="px-3 py-1 text-sm" onClick={() => setView({ type: 'all' })}>▦<br/>Tudo</button>
+          <button className="px-3 py-1 text-sm" onClick={() => setView({ type: 'recent' })}>◷<br/>Recentes</button>
+          <button className="grid h-12 w-12 place-items-center rounded-full bg-blue-600 text-2xl text-white shadow-lg" onClick={() => fileRef.current?.click()} aria-label="Adicionar">+</button>
+          <button className="px-3 py-1 text-sm" onClick={() => setSearchOpen(true)}>⌕<br/>Buscar</button>
+          <button className="px-3 py-1 text-sm" onClick={() => setDrawer(true)}>📁<br/>Pastas</button>
+        </nav>
+        <div className="h-20 md:hidden" />
+
+        {editingFolder && (
+          <div className="fixed inset-0 z-40 grid place-items-end bg-black/50 p-0 sm:place-items-center sm:p-4" onClick={() => setEditingFolder(null)}>
+            <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-zinc-900 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+              <h3 className="text-lg font-bold">Editar pasta</h3>
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-stone-500">Nome</label>
+              <input value={editingFolder.name} onChange={(e) => setEditingFolder({ ...editingFolder, name: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-stone-200 bg-transparent px-3 py-2.5 outline-none focus:border-blue-500 dark:border-zinc-800" />
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-stone-500">Cor</label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {COLORS.map((c) => (
+                  <button key={c} aria-label={c} onClick={() => setEditingFolder({ ...editingFolder, color: c })}
+                    className={`h-9 w-9 rounded-full transition ${editingFolder.color === c ? 'ring-2 ring-offset-2 ring-blue-500 dark:ring-offset-zinc-900' : ''}`} style={{ background: c }} />
+                ))}
+              </div>
+              <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-stone-500">Ícone</label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {ICONS.map((icon) => (
+                  <button key={icon} onClick={() => setEditingFolder({ ...editingFolder, icon })}
+                    className={`grid h-10 w-10 place-items-center rounded-xl border text-lg ${editingFolder.icon === icon ? 'border-blue-500 bg-blue-500/10' : 'border-stone-200 dark:border-zinc-800'}`}>{icon}</button>
+                ))}
+              </div>
+              <div className="mt-6 flex gap-2">
+                <button className="btn" onClick={() => { toggleLock(editingFolder); setEditingFolder(null) }}>
+                  {lockedIds.has(editingFolder.id) ? '🔓 Remover PIN' : '🔒 Proteger com PIN'}
+                </button>
+                <button className="btn-primary ml-auto" onClick={() => {
+                  setState((s) => ({ ...s, folders: s.folders.map((x) => x.id === editingFolder.id ? editingFolder : x) }))
+                  setEditingFolder(null)
+                }}>Salvar</button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {searchOpen && (
           <div className="fixed inset-0 z-40 bg-black/50 p-4" onClick={() => setSearchOpen(false)}>
             <div className="mx-auto mt-24 w-full max-w-xl rounded-2xl bg-white p-3 shadow-2xl dark:bg-zinc-900" onClick={(e) => e.stopPropagation()}>
@@ -293,6 +340,12 @@ export default function App() {
               <input value={preview.tags.join(', ')} placeholder="tags, separadas, por vírgula"
                 onChange={(e) => setState((s) => ({ ...s, items: s.items.map((i) => i.id === preview.id ? { ...i, tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean) } : i) }))}
                 className="mt-2 w-full rounded-xl border border-stone-200 bg-transparent p-3 outline-none dark:border-zinc-800" />
+              <label className="mt-3 block text-xs font-semibold uppercase tracking-wider text-stone-500">Pasta</label>
+              <select value={preview.folderId ?? ''} onChange={(e) => setState((s) => ({ ...s, items: s.items.map((i) => i.id === preview.id ? { ...i, folderId: e.target.value || null } : i) }))}
+                className="mt-1 w-full rounded-xl border border-stone-200 bg-transparent p-3 outline-none dark:border-zinc-800 dark:bg-zinc-900">
+                <option value="">Sem pasta (Tudo)</option>
+                {state.folders.map((f) => <option key={f.id} value={f.id}>{f.icon} {f.name}</option>)}
+              </select>
               <div className="mt-4 flex flex-wrap gap-2">
                 <button className="btn" disabled={previewIndex <= 0} onClick={() => setPreviewId(visibleItems[previewIndex - 1].id)}>← Anterior</button>
                 <button className="btn" disabled={previewIndex >= visibleItems.length - 1} onClick={() => setPreviewId(visibleItems[previewIndex + 1].id)}>Próximo →</button>
@@ -358,10 +411,10 @@ function ItemCard({ item, onOpen }: { item: Item; onOpen: () => void }) {
   const style = { transform: CSS.Transform.toString(sortable.transform), transition: sortable.transition, opacity: sortable.isDragging ? 0.5 : 1 }
   return (
     <article ref={ref} style={style} {...sortable.attributes} {...sortable.listeners}
-      className="cursor-grab overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm transition hover:shadow-md active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
+      className="group cursor-grab overflow-hidden rounded-3xl border border-stone-200/80 bg-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
       onDoubleClick={onOpen}>
       {item.kind === 'image' && item.url
-        ? <img src={item.url} alt={item.title} className="w-full object-cover" draggable={false} />
+        ? <img src={item.url} alt={item.title} className="w-full object-cover transition duration-500 group-hover:scale-[1.03]" draggable={false} />
         : <div className="p-5">
             <div className="text-2xl">{item.kind === 'link' ? '↗' : item.kind === 'note' ? '✎' : '▤'}</div>
             {item.kind === 'note' && <p className="mt-2 line-clamp-5 whitespace-pre-wrap text-sm text-stone-600 dark:text-zinc-400">{item.body}</p>}
