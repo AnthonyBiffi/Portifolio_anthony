@@ -1,0 +1,23 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anthony Biffi — Lab</title><meta name="description" content="Lab de Anthony Biffi: experimentos e ferramentinhas web.">
+<style>body{margin:0;font-family:system-ui,sans-serif;background:#09090b;color:#fafafa}
+main{width:min(92vw,760px);margin:0 auto;padding:64px 0}h1{font-size:40px;margin:0}h1 span{color:#3b82f6}
+.sub{color:#a1a1aa;font-size:18px;margin:8px 0 40px}.card{border:1px solid #27272a;border-radius:16px;background:#18181b;padding:22px;margin:14px 0}
+.card h2{margin:0 0 8px;font-size:20px}.card p{color:#a1a1aa;line-height:1.65}
+button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
+code{display:block;background:#09090b;border:1px solid #27272a;border-radius:10px;padding:12px;margin-top:12px;word-break:break-all}
+textarea{width:100%;box-sizing:border-box;background:#09090b;color:#fafafa;border:1px solid #27272a;border-radius:10px;padding:12px;min-height:90px}
+small{color:#71717a}a{color:#93c5fd}</style></head><body><main>
+<h1>Lab<span>.</span></h1><p class="sub">Experimentos e ferramentinhas — tudo roda no seu navegador, nada sai daqui.</p>
+<div class="card"><h2>Gerador de senha</h2><p>Senha aleatória de 20 caracteres, gerada localmente com a Web Crypto API.</p>
+<button onclick="gen()">Gerar senha</button><code id="pwd">—</code></div>
+<div class="card"><h2>Contador de palavras</h2><textarea id="txt" placeholder="Cole um texto aqui..." oninput="count()"></textarea>
+<p id="stats">0 palavras · 0 caracteres</p></div>
+<p><a href="https://anthonybiffi.dev.br">← Voltar ao portfólio</a></p>
+<small>lab.anthonybiffi.dev.br</small></main>
+<script>
+function gen(){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';const a=new Uint32Array(20);crypto.getRandomValues(a);
+document.getElementById('pwd').textContent=[...a].map(n=>c[n%c.length]).join('')}
+function count(){const t=document.getElementById('txt').value;const w=t.trim()?t.trim().split(/\s+/).length:0;
+document.getElementById('stats').textContent=w+' palavras · '+t.length+' caracteres'}
+</script></body></html>
